@@ -3,6 +3,9 @@ const KEY = 'fridge-recipes-v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const todayStr = () => ymd(new Date());
+const shortDate = s => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 const CAT_OF = {};
@@ -90,12 +93,12 @@ function ranked() {
 }
 
 /* ---------- 동작 ---------- */
-function addItem(name, loc, exp) {
+function addItem(name, loc, exp, bought) {
   name = String(name).trim();
   if (!name) return false;
   const key = canon(name);
   if (S.items.some(i => i.name === name || (i.key === key && i.name === key))) { toast(name + ' — 이미 있어요'); return false; }
-  S.items.push({ id: uid(), name, key, loc: loc || '냉장', exp: exp || '' });
+  S.items.push({ id: uid(), name, key, loc: loc || '냉장', exp: exp || '', bought: bought || todayStr() });
   save();
   return true;
 }
@@ -115,9 +118,15 @@ function viewFridge() {
   const groups = LOCS.map(loc => ({ loc, list: S.items.filter(i => i.loc === loc) })).filter(g => g.list.length);
   const ownedNames = new Set(S.items.map(i => i.key));
   let h = `
-  <form class="addbar" data-form="add">
-    <input name="name" type="text" placeholder="재료 이름 (예: 삼겹살)" autocomplete="off" enterkeyhint="done" aria-label="재료 이름">
-    <button class="btn primary" type="submit">추가</button>
+  <form data-form="add">
+    <div class="addbar">
+      <input name="name" type="text" placeholder="재료 이름 (예: 삼겹살)" autocomplete="off" enterkeyhint="done" aria-label="재료 이름">
+      <button class="btn primary" type="submit">추가</button>
+    </div>
+    <div class="dates">
+      <label>구입한 날<input name="bought" type="date" value="${todayStr()}" max="${todayStr()}"></label>
+      <label>유통기한 (선택)<input name="exp" type="date"></label>
+    </div>
   </form>
   <div class="seg" role="group" aria-label="보관 위치">
     ${LOCS.map(l => `<button type="button" class="${UI.loc === l ? 'on' : ''}" data-act="loc" data-v="${l}">${l}</button>`).join('')}
@@ -131,13 +140,13 @@ function viewFridge() {
   if (!S.items.length) {
     h += `<div class="empty"><div class="big">🧊</div><p>냉장고가 비어 있어요.<br>위에 재료를 입력하거나 '자주 쓰는 재료'에서 골라 보세요.</p></div>`;
   } else {
-    h += `<p class="hint">재료를 누르면 보관 위치·유통기한을 바꾸거나 지울 수 있어요.</p>`;
+    h += `<p class="hint">재료를 누르면 구입한 날·유통기한·보관 위치를 바꾸거나 지울 수 있어요.</p>`;
     groups.forEach(g => {
       const list = g.list.slice().sort((a, b) => (dday(a.exp) ?? 9999) - (dday(b.exp) ?? 9999));
       h += `<h2>${g.loc} <span class="count">${list.length}</span></h2><div class="chips">` + list.map(i => {
         const n = dday(i.exp);
         const cls = n === null ? '' : n < 0 ? 'bad' : n <= 3 ? 'warn' : 'ok';
-        return `<button class="item" data-act="edit" data-id="${i.id}">${esc(i.name)}${n !== null ? `<span class="dd ${cls}">${ddayLabel(n)}</span>` : ''}</button>`;
+        return `<button class="item" data-act="edit" data-id="${i.id}">${esc(i.name)}${shortDate(i.bought) ? `<span class="bt">${shortDate(i.bought)} 구입</span>` : ''}${n !== null ? `<span class="dd ${cls}">${ddayLabel(n)}</span>` : ''}</button>`;
       }).join('') + `</div>`;
     });
   }
@@ -300,6 +309,11 @@ function toast(msg) {
   clearTimeout(toastT);
   toastT = setTimeout(() => (t.hidden = true), 1800);
 }
+function boughtAgo(b) {
+  const n = dday(b);
+  if (n === null || n > 0) return '';
+  return n === 0 ? ' · 오늘 구입' : ` · 산 지 ${-n}일`;
+}
 function editItem(id) {
   const i = S.items.find(x => x.id === id);
   if (!i) return;
@@ -308,7 +322,9 @@ function editItem(id) {
     <form class="stack" data-form="edit" data-id="${i.id}">
       <label>보관 위치
         <select name="loc">${LOCS.map(l => `<option ${i.loc === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label>유통기한 (선택)
+      <label>구입한 날${boughtAgo(i.bought)}
+        <input name="bought" type="date" value="${esc(i.bought || '')}"></label>
+      <label>유통기한 (선택)${i.exp && dday(i.exp) !== null ? ' · ' + ddayLabel(dday(i.exp)) : ''}
         <input name="exp" type="date" value="${esc(i.exp)}"></label>
       <button class="btn primary wide" type="submit">저장</button>
       <button class="btn danger wide" type="button" data-act="delitem" data-id="${i.id}">냉장고에서 빼기</button>
@@ -390,14 +406,15 @@ document.addEventListener('submit', e => {
   const kind = f.dataset.form;
   if (kind === 'add') {
     const names = f.elements.name.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
-    let n = 0; names.forEach(x => { if (addItem(x, UI.loc)) n++; });
+    let n = 0; const exp = f.elements.exp.value, bought = f.elements.bought.value;
+    names.forEach(x => { if (addItem(x, UI.loc, exp, bought)) n++; });
     render();
     if (n) { const inp = $('[data-form="add"] input'); if (inp) inp.focus(); }
   } else if (kind === 'cart') {
     addCart(f.elements.name.value); render();
   } else if (kind === 'edit') {
     const i = S.items.find(x => x.id === f.dataset.id);
-    if (i) { i.loc = f.elements.loc.value; i.exp = f.elements.exp.value; save(); }
+    if (i) { i.loc = f.elements.loc.value; i.exp = f.elements.exp.value; i.bought = f.elements.bought.value; save(); }
     closeSheet(); render();
   } else if (kind === 'custom') {
     const name = f.elements.name.value.trim();
