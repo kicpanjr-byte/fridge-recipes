@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>냉장고 레시피</title>
+<meta name="description" content="냉장고에 있는 재료로 만들 수 있는 요리를 찾아 주는 앱">
+<meta name="theme-color" content="#f4f7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="냉장고 레시피">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<style>
+:root{
+  --bg:#f4f7f3; --card:#fff; --ink:#18221c; --mute:#66736b; --line:#e1e8e2;
+  --brand:#1f8a4c; --brand-ink:#fff; --soft:#e4f3e9; --warn:#b45309; --warn-bg:#fdf0d9; --bad:#b42318; --bad-bg:#fde5e2;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#121614; --card:#1c2320; --ink:#eaf1ec; --mute:#9aa8a0; --line:#2b3530;
+    --brand:#3fbf74; --brand-ink:#07130c; --soft:#1e3327; --warn:#f5b453; --warn-bg:#3a2c12; --bad:#ff8a7d; --bad-bg:#3d1c19; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  padding-bottom:calc(72px + env(safe-area-inset-bottom));overscroll-behavior-y:none}
+body.lock{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 8px;
+  display:flex;align-items:baseline;gap:8px}
+header h1{font-size:26px;margin:0;letter-spacing:-.02em}
+header span{color:var(--mute);font-size:14px}
+main{padding:4px max(16px,env(safe-area-inset-left)) 24px;max-width:640px;margin:0 auto}
+h2{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
+h3{font-size:22px;margin:0;letter-spacing:-.02em}
+h4{font-size:14px;color:var(--mute);margin:18px 0 6px}
+.count{font-weight:400}
+.hint{color:var(--mute);font-size:13px;margin:8px 0}
+.center{text-align:center;margin-top:24px}
+.meta{color:var(--mute);font-size:13px;white-space:nowrap;margin:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row.gap{justify-content:flex-start;margin:8px 0}
+.small{font-size:13px}
+
+input[type=text],input[type=search],input[type=date],select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:12px;background:var(--card);font-size:16px;-webkit-appearance:none;appearance:none}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mute)}
+label>*{margin-top:4px;color:var(--ink)}
+.addbar{display:flex;gap:8px}
+.addbar input{flex:1;min-width:0}
+.stack{display:grid;gap:10px}
+.search{margin-bottom:10px}
+
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;white-space:nowrap}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.danger{color:var(--bad);border-color:var(--bad-bg);background:var(--bad-bg)}
+.btn.wide{width:100%;margin-top:12px}
+.btn:active,.chip:active,.item:active,.card:active,.pill:active{opacity:.7}
+.linkbtn{background:none;border:0;color:var(--brand);font-weight:600;padding:12px 0;min-height:44px}
+
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-top:10px}
+.seg button{flex:1;border:0;background:none;min-height:38px;border-radius:9px;color:var(--mute);font-weight:600}
+.seg button.on{background:var(--card);color:var(--ink)}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip,.item{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+.item{font-weight:600}
+.dd{font-size:12px;padding:2px 7px;border-radius:10px;font-weight:700}
+.dd.ok{background:var(--soft);color:var(--brand)}
+.dd.warn{background:var(--warn-bg);color:var(--warn)}
+.dd.bad{background:var(--bad-bg);color:var(--bad)}
+.qcat{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.quick{padding-bottom:6px}
+
+.scroller{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
+.scroller::-webkit-scrollbar{display:none}
+.pill{flex:none;min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill.sub{min-height:34px;font-weight:500}
+.pill.sub.on{background:var(--soft);color:var(--brand);border-color:var(--brand)}
+
+.banner{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.banner span{font-size:13px}
+.banner.plain{background:var(--soft);color:var(--brand)}
+
+.card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.rname{font-size:17px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:10px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--warn);border-radius:3px}
+.bar i.full{background:var(--brand)}
+.need{color:var(--mute)}
+.go{color:var(--brand);font-weight:600}
+.urgent{color:var(--warn);margin-top:4px}
+
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{min-height:42px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;background:var(--soft);color:var(--brand);font-weight:600;text-decoration:none;font-size:14px}
+
+.empty{text-align:center;color:var(--mute);padding:48px 12px}
+.empty .big{font-size:48px}
+
+.cart{list-style:none;margin:14px 0 0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cart li{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);min-height:52px}
+.cart li:last-child{border-bottom:0}
+.cart li span{flex:1;overflow-wrap:anywhere}
+.cart li.done span{text-decoration:line-through;color:var(--mute)}
+.check{width:28px;height:28px;flex:none;border-radius:50%;border:2px solid var(--line);background:none;color:var(--brand-ink);font-weight:700;padding:0;line-height:1}
+.done .check{background:var(--brand);border-color:var(--brand)}
+.x{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:22px}
+
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;border:0;background:none;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--mute);font-size:11px;font-weight:600;position:relative}
+.tab .ic{font-size:21px;line-height:1.2;filter:grayscale(1);opacity:.6}
+.tab.on{color:var(--brand)}
+.tab.on .ic{filter:none;opacity:1}
+#badge{position:absolute;top:5px;left:calc(50% + 8px);background:var(--bad);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;line-height:18px}
+
+#sheetWrap{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet{background:var(--bg);width:100%;max-width:640px;max-height:90dvh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media (prefers-reduced-motion: reduce){#sheet{animation:none}}
+#sheetTop{display:flex;justify-content:flex-end;padding:6px 8px 0}
+#sheetClose{width:44px;height:44px;border:0;background:none;font-size:24px;color:var(--mute)}
+#sheetBody{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 18px calc(24px + env(safe-area-inset-bottom))}
+.ing{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ing li{padding:6px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.ing li.has{background:var(--soft);border-color:transparent;color:var(--brand);font-weight:600}
+.ing li.no{background:var(--bad-bg);border-color:transparent;color:var(--bad);font-weight:600}
+.ing li.opt{color:var(--mute)}
+.steps{margin:0;padding-left:22px}
+.steps li{margin-bottom:8px}
+.star{width:44px;height:44px;border:0;background:none;font-size:26px;color:var(--mute)}
+.star.on{color:#e0a100}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:20px;font-size:14px;max-width:88vw;text-align:center}
+</style>
+</head>
+<body>
+<header><h1 id="title">내 냉장고</h1><span id="sub"></span></header>
+<main id="view"></main>
+
+<nav aria-label="메뉴">
+  <button class="tab on" data-tab="fridge"><span class="ic">🧊</span>냉장고</button>
+  <button class="tab" data-tab="recipes"><span class="ic">🍳</span>레시피</button>
+  <button class="tab" data-tab="cart"><span class="ic">🛒</span>장보기<span id="badge" hidden></span></button>
+  <button class="tab" data-tab="settings"><span class="ic">⚙️</span>설정</button>
+</nav>
+
+<div id="sheetWrap" hidden>
+  <div id="sheet" role="dialog" aria-modal="true">
+    <div id="sheetTop"><button id="sheetClose" aria-label="닫기">×</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="recipes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "냉장고 레시피",
+  "short_name": "냉장고 레시피",
+  "description": "냉장고에 있는 재료로 만들 수 있는 요리 찾기",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f3",
+  "theme_color": "#1f8a4c",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
