@@ -267,12 +267,18 @@ function viewSettings() {
 
 /* ---------- 공통 ---------- */
 const TITLES = { fridge: '내 냉장고', recipes: '레시피', cart: '장보기', settings: '설정' };
+const WIDE = window.matchMedia('(min-width:700px)');
 function render() {
-  const v = { fridge: viewFridge, recipes: viewRecipes, cart: viewCart, settings: viewSettings }[UI.tab]();
-  $('#title').textContent = TITLES[UI.tab];
-  $('#sub').textContent = UI.tab === 'fridge' ? `재료 ${S.items.length}개` : UI.tab === 'cart' ? `${S.cart.length}개` : '';
+  // 넓은 화면에서는 레시피가 오른쪽에 늘 보이므로, 왼쪽에는 레시피 탭 대신 냉장고를 둔다.
+  const wide = WIDE.matches;
+  const tab = wide && UI.tab === 'recipes' ? 'fridge' : UI.tab;
+  const v = { fridge: viewFridge, recipes: viewRecipes, cart: viewCart, settings: viewSettings }[tab]();
+  $('#title').textContent = TITLES[tab];
+  $('#sub').textContent = tab === 'fridge' ? `재료 ${S.items.length}개` : tab === 'cart' ? `${S.cart.length}개` : '';
   $('#view').innerHTML = v;
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === UI.tab));
+  $('#side').hidden = !wide;
+  $('#side').innerHTML = wide ? `<p class="sidehead">추천 레시피</p><p class="hint">냉장고 재료를 바꾸면 바로 다시 계산해요.</p>` + viewRecipes() : '';
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
   const left = S.cart.filter(c => !c.done).length;
   $('#badge').textContent = left || '';
   $('#badge').hidden = !left;
@@ -415,6 +421,7 @@ document.addEventListener('input', e => {
     if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   }, 250);
 });
+WIDE.addEventListener('change', render);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 if (TITLES[location.hash.slice(1)]) UI.tab = location.hash.slice(1);

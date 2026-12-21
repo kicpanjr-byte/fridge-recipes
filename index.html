@@ -141,11 +141,26 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var
 .star.on{color:#e0a100}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:20px;font-size:14px;max-width:88vw;text-align:center}
+
+/* 아이패드처럼 넓은 화면: 왼쪽 냉장고, 오른쪽 추천 레시피를 함께 보여 준다 */
+.sidehead{font-size:20px;font-weight:700;margin:0 0 2px;letter-spacing:-.02em}
+@media (min-width:700px){
+  body{height:100dvh;display:flex;flex-direction:column;padding-bottom:0;overflow:hidden}
+  header{position:static;width:100%;max-width:1100px;margin:0 auto}
+  main{flex:1;min-height:0;width:100%;max-width:1100px;display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:20px;padding-bottom:0}
+  #view,#side{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:2px 4px 28px;min-width:0}
+  #side{border-left:1px solid var(--line);padding-left:20px}
+  nav{position:static;flex:none}
+  .tab[data-tab=recipes]{display:none}
+  .scroller{margin:0;padding-left:0;padding-right:0;flex-wrap:wrap}
+  #sheetWrap{align-items:center}
+  #sheet{border-radius:20px;max-height:86dvh}
+}
 </style>
 </head>
 <body>
 <header><h1 id="title">내 냉장고</h1><span id="sub"></span></header>
-<main id="view"></main>
+<main><section id="view"></section><aside id="side" aria-label="추천 레시피" hidden></aside></main>
 
 <nav aria-label="메뉴">
   <button class="tab on" data-tab="fridge"><span class="ic">🧊</span>냉장고</button>
