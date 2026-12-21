@@ -6,6 +6,14 @@ const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const todayStr = () => ymd(new Date());
 const shortDate = s => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; };
+const UNIT = '개';
+const r2 = n => Math.round(n * 100) / 100;
+const fmt = n => String(r2(n));
+// 입력한 수량 글자를 숫자로 바꾼다. 잘못된 값이면 def를 돌려준다.
+function parseQty(v, def) {
+  const n = parseFloat(String(v).replace(',', '.'));
+  return isFinite(n) && n >= 0 ? r2(n) : def;
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 const CAT_OF = {};
@@ -27,7 +35,7 @@ function load() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { s = {}; }
   return {
-    items: Array.isArray(s.items) ? s.items : [],
+    items: (Array.isArray(s.items) ? s.items : []).map(i => Object.assign(i, { qty: typeof i.qty === 'number' && i.qty >= 0 ? i.qty : 1 })),
     pantry: Array.isArray(s.pantry) ? s.pantry : PANTRY_DEFAULT.slice(),
     cart: Array.isArray(s.cart) ? s.cart : [],
     custom: Array.isArray(s.custom) ? s.custom : [],
@@ -55,12 +63,12 @@ function ddayLabel(n) {
 }
 function ownedKeys() {
   const set = new Set(S.pantry);
-  S.items.forEach(i => set.add(i.key));
+  S.items.forEach(i => { if (i.qty > 0) set.add(i.key); });
   return set;
 }
 function urgentKeys() {
   const set = new Set();
-  S.items.forEach(i => { const n = dday(i.exp); if (n !== null && n <= 3) set.add(i.key); });
+  S.items.forEach(i => { const n = dday(i.exp); if (i.qty > 0 && n !== null && n <= 3) set.add(i.key); });
   return set;
 }
 function allRecipes() {
@@ -93,14 +101,29 @@ function ranked() {
 }
 
 /* ---------- 동작 ---------- */
-function addItem(name, loc, exp, bought) {
+function addItem(name, loc, exp, bought, qty) {
   name = String(name).trim();
   if (!name) return false;
   const key = canon(name);
-  if (S.items.some(i => i.name === name || (i.key === key && i.name === key))) { toast(name + ' — 이미 있어요'); return false; }
-  S.items.push({ id: uid(), name, key, loc: loc || '냉장', exp: exp || '', bought: bought || todayStr() });
+  const q = qty === undefined ? 1 : qty;
+  const ex = S.items.find(i => i.name === name || (i.key === key && i.name === key));
+  if (ex) { // 이미 있는 재료는 수량만 더한다
+    ex.qty = r2(ex.qty + q);
+    if (exp) ex.exp = exp;
+    save(); toast(`${ex.name} ${fmt(q)}${UNIT} 더함 (모두 ${fmt(ex.qty)}${UNIT})`);
+    return true;
+  }
+  S.items.push({ id: uid(), name, key, loc: loc || '냉장', exp: exp || '', bought: bought || todayStr(), qty: q });
   save();
   return true;
+}
+function setQty(id, q) {
+  const i = S.items.find(x => x.id === id);
+  if (!i) return;
+  q = Math.max(0, r2(q));
+  if (q === 0 && confirm(`${i.name}을(를) 다 썼어요. 냉장고에서 뺄까요?`)) S.items = S.items.filter(x => x.id !== id);
+  else i.qty = q;
+  save();
 }
 function removeItemByKey(key) {
   S.items = S.items.filter(i => i.key !== key);
@@ -120,7 +143,9 @@ function viewFridge() {
   let h = `
   <form data-form="add">
     <div class="addbar">
-      <input name="name" type="text" placeholder="재료 이름 (예: 삼겹살)" autocomplete="off" enterkeyhint="done" aria-label="재료 이름">
+      <input name="name" type="text" placeholder="재료 이름" autocomplete="off" enterkeyhint="done" aria-label="재료 이름">
+      <input name="qty" class="qty" type="text" inputmode="decimal" value="1" autocomplete="off" aria-label="수량">
+      <span class="unit">${UNIT}</span>
       <button class="btn primary" type="submit">추가</button>
     </div>
     <div class="dates">
@@ -140,14 +165,22 @@ function viewFridge() {
   if (!S.items.length) {
     h += `<div class="empty"><div class="big">🧊</div><p>냉장고가 비어 있어요.<br>위에 재료를 입력하거나 '자주 쓰는 재료'에서 골라 보세요.</p></div>`;
   } else {
-    h += `<p class="hint">재료를 누르면 구입한 날·유통기한·보관 위치를 바꾸거나 지울 수 있어요.</p>`;
+    h += `<p class="hint">쓸 때마다 − 를 누르거나 숫자를 직접 고치세요. 이름을 누르면 날짜·보관 위치를 바꿀 수 있어요.</p>`;
     groups.forEach(g => {
       const list = g.list.slice().sort((a, b) => (dday(a.exp) ?? 9999) - (dday(b.exp) ?? 9999));
-      h += `<h2>${g.loc} <span class="count">${list.length}</span></h2><div class="chips">` + list.map(i => {
+      h += `<h2>${g.loc} <span class="count">${list.length}</span></h2><ul class="ilist">` + list.map(i => {
         const n = dday(i.exp);
         const cls = n === null ? '' : n < 0 ? 'bad' : n <= 3 ? 'warn' : 'ok';
-        return `<button class="item" data-act="edit" data-id="${i.id}">${esc(i.name)}${shortDate(i.bought) ? `<span class="bt">${shortDate(i.bought)} 구입</span>` : ''}${n !== null ? `<span class="dd ${cls}">${ddayLabel(n)}</span>` : ''}</button>`;
-      }).join('') + `</div>`;
+        const nm = esc(i.name);
+        return `<li class="${i.qty > 0 ? '' : 'out'}">
+          <button class="iname" data-act="edit" data-id="${i.id}"><b>${nm}</b>${n !== null ? `<span class="dd ${cls}">${ddayLabel(n)}</span>` : ''}${shortDate(i.bought) ? `<span class="bt">${shortDate(i.bought)} 구입</span>` : ''}${i.qty > 0 ? '' : '<span class="bt">다 씀</span>'}</button>
+          <div class="step">
+            <button data-act="dec" data-id="${i.id}" aria-label="${nm} 하나 줄이기">−</button>
+            <input type="text" inputmode="decimal" data-qty="${i.id}" value="${fmt(i.qty)}" autocomplete="off" aria-label="${nm} 수량">
+            <button data-act="inc" data-id="${i.id}" aria-label="${nm} 하나 늘리기">+</button>
+            <span class="unit">${UNIT}</span>
+          </div></li>`;
+      }).join('') + `</ul>`;
     });
   }
   return h;
@@ -172,7 +205,7 @@ function viewRecipes() {
   else if (UI.filter === '조금 부족') list = list.filter(a => a.miss.length >= 1 && a.miss.length <= 2 && a.have.length);
   else if (UI.filter === '즐겨찾기') list = list.filter(a => S.fav.includes(a.r.name));
 
-  const urgentItems = S.items.filter(i => { const n = dday(i.exp); return n !== null && n <= 3; });
+  const urgentItems = S.items.filter(i => { const n = dday(i.exp); return i.qty > 0 && n !== null && n <= 3; });
   let h = `<input class="search" type="search" placeholder="요리 이름이나 재료로 찾기" value="${esc(UI.q)}" data-input="q" aria-label="레시피 검색" enterkeyhint="search">
   <div class="scroller">${['전체', '바로 가능', '조금 부족', '즐겨찾기'].map(f => `<button class="pill ${UI.filter === f ? 'on' : ''}" data-act="filter" data-v="${f}">${f}${f === '바로 가능' ? ' ' + ready : ''}</button>`).join('')}</div>
   <div class="scroller">${RCATS.map(c => `<button class="pill sub ${UI.rcat === c ? 'on' : ''}" data-act="rcat" data-v="${c}">${c}</button>`).join('')}</div>`;
@@ -283,7 +316,7 @@ function render() {
   const tab = wide && UI.tab === 'recipes' ? 'fridge' : UI.tab;
   const v = { fridge: viewFridge, recipes: viewRecipes, cart: viewCart, settings: viewSettings }[tab]();
   $('#title').textContent = TITLES[tab];
-  $('#sub').textContent = tab === 'fridge' ? `재료 ${S.items.length}개` : tab === 'cart' ? `${S.cart.length}개` : '';
+  $('#sub').textContent = tab === 'fridge' ? `재료 ${S.items.length}가지` : tab === 'cart' ? `${S.cart.length}개` : '';
   $('#view').innerHTML = v;
   $('#side').hidden = !wide;
   $('#side').innerHTML = wide ? `<p class="sidehead">추천 레시피</p><p class="hint">냉장고 재료를 바꾸면 바로 다시 계산해요.</p>` + viewRecipes() : '';
@@ -322,6 +355,8 @@ function editItem(id) {
     <form class="stack" data-form="edit" data-id="${i.id}">
       <label>보관 위치
         <select name="loc">${LOCS.map(l => `<option ${i.loc === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>수량 (${UNIT})
+        <input name="qty" type="text" inputmode="decimal" value="${fmt(i.qty)}" autocomplete="off"></label>
       <label>구입한 날${boughtAgo(i.bought)}
         <input name="bought" type="date" value="${esc(i.bought || '')}"></label>
       <label>유통기한 (선택)${i.exp && dday(i.exp) !== null ? ' · ' + ddayLabel(dday(i.exp)) : ''}
@@ -345,6 +380,8 @@ document.addEventListener('click', e => {
       if (S.items.some(i => i.key === v)) removeItemByKey(v); else addItem(v, UI.loc);
       break;
     case 'edit': editItem(id); return;
+    case 'inc': { const i = S.items.find(x => x.id === id); if (i) setQty(id, i.qty + 1); break; }
+    case 'dec': { const i = S.items.find(x => x.id === id); if (i) setQty(id, i.qty - 1); break; }
     case 'delitem': S.items = S.items.filter(i => i.id !== id); save(); closeSheet(); break;
     case 'filter': UI.filter = v; break;
     case 'rcat': UI.rcat = v; break;
@@ -407,14 +444,15 @@ document.addEventListener('submit', e => {
   if (kind === 'add') {
     const names = f.elements.name.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
     let n = 0; const exp = f.elements.exp.value, bought = f.elements.bought.value;
-    names.forEach(x => { if (addItem(x, UI.loc, exp, bought)) n++; });
+    const qty = parseQty(f.elements.qty.value, 1);
+    names.forEach(x => { if (addItem(x, UI.loc, exp, bought, qty)) n++; });
     render();
     if (n) { const inp = $('[data-form="add"] input'); if (inp) inp.focus(); }
   } else if (kind === 'cart') {
     addCart(f.elements.name.value); render();
   } else if (kind === 'edit') {
     const i = S.items.find(x => x.id === f.dataset.id);
-    if (i) { i.loc = f.elements.loc.value; i.exp = f.elements.exp.value; i.bought = f.elements.bought.value; save(); }
+    if (i) { i.loc = f.elements.loc.value; i.exp = f.elements.exp.value; i.bought = f.elements.bought.value; i.qty = parseQty(f.elements.qty.value, i.qty); save(); }
     closeSheet(); render();
   } else if (kind === 'custom') {
     const name = f.elements.name.value.trim();
@@ -439,6 +477,15 @@ document.addEventListener('input', e => {
   }, 250);
 });
 WIDE.addEventListener('change', render);
+// 목록에서 수량 숫자를 직접 고쳤을 때
+document.addEventListener('change', e => {
+  const id = e.target.dataset.qty;
+  if (!id) return;
+  const i = S.items.find(x => x.id === id);
+  if (i) setQty(id, parseQty(e.target.value, i.qty));
+  render();
+});
+document.addEventListener('focusin', e => { if (e.target.dataset.qty || e.target.name === 'qty') e.target.select(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 if (TITLES[location.hash.slice(1)]) UI.tab = location.hash.slice(1);

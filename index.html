@@ -57,6 +57,18 @@ label>*{margin-top:4px;color:var(--ink)}
 .addbar{display:flex;gap:8px}
 .addbar input{flex:1;min-width:0}
 .stack{display:grid;gap:10px}
+.ilist{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ilist li{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-bottom:1px solid var(--line);min-height:56px}
+.ilist li:last-child{border-bottom:0}
+.ilist li.out b{color:var(--mute);text-decoration:line-through}
+.iname{flex:1;min-width:0;border:0;background:none;text-align:left;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:48px}
+.iname b{overflow-wrap:anywhere}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:22px;line-height:1;font-weight:600;padding:0}
+.step button:active{opacity:.6}
+.step input[type=text]{width:54px;min-height:40px;padding:4px;text-align:center;border-radius:10px;font-weight:700}
+.unit{color:var(--mute);font-size:14px;align-self:center}
+.addbar input.qty{flex:none;width:56px;text-align:center;padding:10px 4px}
 .dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .dates input{min-width:0}
 .bt{font-size:12px;font-weight:400;color:var(--mute)}
